@@ -308,8 +308,9 @@ ShapePhys/
 
 ## 🔧 Important Arguments
 
+
 | Argument | Description | Default |
-|  |  |  |
+| --- | --- | --- |
 | `--dataset` | Dataset name: `cirr`, `fashioniq`, or `shoes` | `cirr` |
 | `--cirr_path` | Root path of CIRR dataset | `.` |
 | `--fashioniq_path` | Root path of FashionIQ dataset | `.` |
@@ -322,6 +323,7 @@ ShapePhys/
 | `--lambda_phy` | Weight for physical consistency loss | `1.0` |
 | `--beta_kl` | Weight for KL regularization | `0.05` |
 | `--gamma_decay` | Decay coefficient for Harmony Score | `0.05` |
+
 
 [⬆ Back to top](#top)
 
