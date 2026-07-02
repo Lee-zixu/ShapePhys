@@ -37,20 +37,25 @@ from lavis.models.blip2_models.blip2 import Blip2Base
 from lavis.models.blip2_models.blip2_opt import Blip2OPT
 from lavis.models.blip2_models.blip2_t5 import Blip2T5
 from lavis.models.blip2_models.blip2_qformer import Blip2Qformer
+from lavis.models.blip2_models.blip2_image_text_matching import Blip2ITM
+from lavis.models.blip2_models.blip2_cir import Blip2QformerCir
+from lavis.models.blip2_models.blip2_qformer_oacir_baseline import Blip2QformerOacirBaseline
+from lavis.models.blip2_models.blip2_qformer_oacir_adafocal import Blip2QformerOacirAdaFocal
+from lavis.models.blip2_models.blip2_qformer_oacir_adafocal_vector import Blip2QformerOacirAdaFocalVector
 from lavis.models.blip2_models.blip2_t5_instruct import Blip2T5Instruct
-from lavis.models.blip2_models.blip2_vicuna_instruct import Blip2VicunaInstruct
-from lavis.models.blip2_models.blip2_vicuna_xinstruct import Blip2VicunaXInstruct
-from lavis.models.blip2_models.shapephys import ShapePhys
-from lavis.models.blip_diffusion_models.blip_diffusion import BlipDiffusion
+# from lavis.models.blip2_models.blip2_vicuna_instruct import Blip2VicunaInstruct
+# from lavis.models.blip2_models.blip2_vicuna_xinstruct import Blip2VicunaXInstruct
 
-from lavis.models.pnp_vqa_models.pnp_vqa import PNPVQA
-from lavis.models.pnp_vqa_models.pnp_unifiedqav2_fid import PNPUnifiedQAv2FiD
-from lavis.models.img2prompt_models.img2prompt_vqa import Img2PromptVQA
+# from lavis.models.blip_diffusion_models.blip_diffusion import BlipDiffusion
+
+# from lavis.models.pnp_vqa_models.pnp_vqa import PNPVQA
+# from lavis.models.pnp_vqa_models.pnp_unifiedqav2_fid import PNPUnifiedQAv2FiD
+# from lavis.models.img2prompt_models.img2prompt_vqa import Img2PromptVQA
 from lavis.models.med import XBertLMHeadDecoder
 from lavis.models.vit import VisionTransformerEncoder
 from lavis.models.clip_models.model import CLIP
 
-from lavis.models.gpt_models.gpt_dialogue import GPTDialogue
+# from lavis.models.gpt_models.gpt_dialogue import GPTDialogue
 
 from lavis.processors.base_processor import BaseProcessor
 
@@ -80,6 +85,9 @@ __all__ = [
     "BlipCirCaption",
     "Blip2Qformer",
     "Blip2QformerCir",
+    "Blip2QformerOacirBaseline",
+    "Blip2QformerOacirAdaFocal",
+    "Blip2QformerOacirAdaFocalVector",
     "Blip2Base",
     "Blip2ITM",
     "Blip2OPT",
@@ -94,7 +102,6 @@ __all__ = [
     "VisionTransformerEncoder",
     "XBertLMHeadDecoder",
     "GPTDialogue",
-    "ShapePhys"
 ]
 
 

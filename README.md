@@ -1,7 +1,7 @@
 <a id="top"></a>
 <div align="center">
 
-  <h1>ShapePhys: Struct-Harmonized Adaptive Physical Rectification for Robust Composed Image Retrieval</h1>
+  <h1>ShapePhys: Structural Harmony-guided Adaptive Physical Rectification for Robust Composed Image Retrieval</h1>
 
   <p>
       <a href="https://arxiv.org/abs/coming soon"><img alt='arXiv' src="https://img.shields.io/badge/arXiv-Coming.Soon-b31b1b.svg"></a>
@@ -20,7 +20,7 @@
 
 ## 📌 Introduction
 
-**ShapePhys** (**Struct-Harmonized AdaPtivE Physical rectification**) is a robust learning framework for **Composed Image Retrieval (CIR)**, where the goal is to retrieve a target image according to a multimodal query consisting of a reference image and a modification text.
+**ShapePhys** (**Structural Harmony-guided AdaPtivE Physical rectification**) is a robust learning framework for **Composed Image Retrieval (CIR)**, where the goal is to retrieve a target image according to a multimodal query consisting of a reference image and a modification text.
 
 Existing CIR methods typically assume that each training triplet has a correct correspondence among the reference image, modification text, and target image. However, real-world CIR datasets inevitably contain **Noisy Triplet Correspondence (NTC)** due to annotation cost, subjective bias, and ambiguous multimodal descriptions. Such noise can severely degrade cross-modal alignment and retrieval robustness.
 
@@ -32,7 +32,8 @@ ShapePhys addresses NTC from a new perspective of **explicit structural verifica
 
 ## 📢 News
 
-- **[2026-06]** The implementation of **ShapePhys** is released.
+- **[2026-06-18]** The implementation of **ShapePhys** is released.
+- **[2026-07-02]** Release the implementation of the extended benchmark suite: **OACIR**, **M-CIRR**, and **M-FashionIQ**.
 
 [⬆ Back to top](#top)
 
@@ -45,6 +46,7 @@ ShapePhys addresses NTC from a new perspective of **explicit structural verifica
 - 🧩 **Structure-Adaptive Feature Rectification (SAFR)**: Introduces an orthogonal isolation mechanism guided by the Harmony Score to block cross-modal alignment pollution from mismatched triplet elements.
 - 🎯 **Harmony-Modulated Contrastive Optimization (HMCO)**: Builds a confidence-aware multi-track supervision paradigm that dynamically calibrates optimization gradients for mixed-quality data.
 - 🛡️ **Robustness to NTC**: Supports controlled noisy-triplet training via `--noise_ratio`, including reference-image, modification-text, and target-image mismatch simulation.
+- 🌍 **Five-benchmark CIR coverage**: Supports conventional **CIRR/FashionIQ**, open-domain **OACIR**, and multi-modification **M-CIRR/M-FashionIQ** benchmarks.
 
 [⬆ Back to top](#top)
 
@@ -116,8 +118,8 @@ The current codebase provides training and evaluation pipelines for:
 **1. Clone the repository**
 
 ```bash
-git clone https://github.com/Lee-zixu/CoMini.git
-cd CoMini
+git clone https://github.com/Lee-zixu/ShapePhys.git
+cd ShapePhys
 ```
 
 If you already have this code locally, enter the repository root directly:
@@ -146,7 +148,7 @@ pip install salesforce-lavis==1.0.2
 pip install git+https://github.com/openai/CLIP.git
 ```
 
-> **Note:** ShapePhys is implemented on top of the BLIP-2/LAVIS codebase. The core ShapePhys model is registered as `ShapePhys` in `lavis/models/blip2_models/shapephys.py`.
+> **Note:** ShapePhys is implemented on top of the BLIP-2/LAVIS codebase. The core ShapePhys model is registered as `ShapePhys` in `lavis/models/blip2_models/ShapePhys.py`.
 
 [⬆ Back to top](#top)
 
@@ -154,10 +156,13 @@ pip install git+https://github.com/openai/CLIP.git
 
 ## 📂 Data Preparation
 
-This repository follows the original dataset formats of **FashionIQ** and **CIRR**. Please download the datasets from their official sources first:
+ShapePhys now supports the five-benchmark suite reported in the TPAMI submission:
 
-- [FashionIQ](https://github.com/XiaoxiaoGuo/fashion-iq)
-- [CIRR](https://github.com/Cuberick-Orion/CIRR)
+- **FashionIQ** and **CIRR**: conventional composed image retrieval benchmarks.
+- **OACIR**: open-domain attribute/object-aware CIR benchmark with Fashion, Car, Product, and Landmark domains.
+- **M-FashionIQ** and **M-CIRR**: multi-modification CIR benchmarks using richer modification texts.
+
+Please download each dataset from its official source and keep the file names expected by the loaders. The first run may generate cache files such as `fashion_iq_data.json`, `cirr_val_queries.pkl`, `m_fashion_iq_data.json`, `mcirr_val_queries.pkl`, and `mcirr_test_queries.pkl` under the dataset root.
 
 ### FashionIQ Directory Structure
 
@@ -180,12 +185,13 @@ FashionIQ/
 │   ├── split.shirt.val.json
 │   ├── split.toptee.train.json
 │   └── split.toptee.val.json
-├── dress/
-│   └── *.jpg
-├── shirt/
-│   └── *.jpg
-└── toptee/
-    └── *.jpg
+└── resized_image/
+    ├── dress/
+    │   └── *.jpg
+    ├── shirt/
+    │   └── *.jpg
+    └── toptee/
+        └── *.jpg
 ```
 
 ### CIRR Directory Structure
@@ -208,7 +214,95 @@ CIRR/
     └── ...
 ```
 
-The dataloader will cache processed metadata files such as `fashion_iq_data.json`, `cirr_val_queries.pkl`, and `cirr_test_queries.pkl` under the dataset root after the first run.
+### OACIR Directory Structure
+
+The unified OACIR loader is implemented as `OACIRRDataset` in `data_utils.py`. By default, `train.py --task oacir` expects the root path `./Datasets/OACIRR` and supports the following variants:
+
+| Variant | Image directory | Annotation directory |
+| --- | --- | --- |
+| `Union` | `OACIRR-Union` | `OACIRR-Union/oacirr-union` |
+| `Fashion` | `OACIRR-Subset/OACIRR-Fashion` | `OACIRR-Subset/OACIRR-Fashion/oacirr-fashion` |
+| `Car` | `OACIRR-Subset/OACIRR-Car` | `OACIRR-Subset/OACIRR-Car/oacirr-car` |
+| `Product` | `OACIRR-Subset/OACIRR-Product` | `OACIRR-Subset/OACIRR-Product/oacirr-product` |
+| `Landmark` | `OACIRR-Subset/OACIRR-Landmark` | `OACIRR-Subset/OACIRR-Landmark/oacirr-landmark` |
+
+Expected root layout:
+
+```text
+OACIRR/
+├── OACIRR-Union/
+│   └── oacirr-union/
+│       ├── quadruple_captions/
+│       │   ├── caption_full.train.json
+│       │   └── caption_full.val.json
+│       ├── image_splits/
+│       │   ├── split.train.json
+│       │   └── split.val.json
+│       └── image_bounding_box/
+│           ├── bounding_box.train.json
+│           └── bounding_box.val.json
+├── OACIRR-Subset/
+│   ├── OACIRR-Fashion/
+│   ├── OACIRR-Car/
+│   ├── OACIRR-Product/
+│   └── OACIRR-Landmark/
+└── OACIRR-CrossDomain/
+    ├── WO-Fashion/
+    ├── WO-Car/
+    ├── WO-Product/
+    └── WO-Landmark/
+```
+
+Each OACIR annotation directory should contain `quadruple_captions/`, `image_splits/`, and `image_bounding_box/`. The loader uses `modification_text_mllm`, `reference`, `target`, `reference_bounding_box`, and `object_category` fields, and can optionally use entity prompts or region highlighting.
+
+### M-FashionIQ Directory Structure
+
+M-FashionIQ follows the FashionIQ image split and resized image layout, but uses multi-modification caption files with the `.mmt.json` suffix:
+
+```text
+M-FashionIQ/
+├── captions/
+│   ├── cap.dress.train.mmt.json
+│   ├── cap.dress.val.mmt.json
+│   ├── cap.shirt.train.mmt.json
+│   ├── cap.shirt.val.mmt.json
+│   ├── cap.toptee.train.mmt.json
+│   └── cap.toptee.val.mmt.json
+├── image_splits/
+│   ├── split.dress.train.json
+│   ├── split.dress.val.json
+│   ├── split.shirt.train.json
+│   ├── split.shirt.val.json
+│   ├── split.toptee.train.json
+│   └── split.toptee.val.json
+└── resized_image/
+    ├── dress/
+    ├── shirt/
+    └── toptee/
+```
+
+The `M_FashionIQ` loader reads the `mmt` field as the modification text and reports R@10/R@50 for Dress, Shirt, and Toptee.
+
+### M-CIRR Directory Structure
+
+M-CIRR follows CIRR image splits but uses multi-modification captions with `.mmt.json` files:
+
+```text
+M-CIRR/
+├── captions/
+│   ├── cap.rc2.train.mmt.json
+│   ├── cap.rc2.val.mmt.json
+│   └── cap.rc2.test1.json
+├── image_splits/
+│   ├── split.rc2.train.json
+│   ├── split.rc2.val.json
+│   └── split.rc2.test1.json
+├── train/
+├── dev/
+└── test1/
+```
+
+The `M_CIRR` loader uses `reference`, `mmt`, `target_hard`, and `img_set['members']` for validation. Metrics include R@1/R@5/R@10/R@50 and subset recall Rsub@1/Rsub@2/Rsub@3.
 
 [⬆ Back to top](#top)
 
@@ -218,12 +312,18 @@ The dataloader will cache processed metadata files such as `fashion_iq_data.json
 
 ### 1. Training
 
-The training entry point is `train.py`. The key option is `--noise_ratio`, which simulates NTC by randomly perturbing a given proportion of triplets. The implementation distributes the perturbation across reference-image, modification-text, and target-image mismatches.
+The unified training entry point is `train.py`. It has two task modes:
+
+- `--task mcir`: conventional and multi-modification CIR benchmarks, including `cirr`, `fashioniq`, `mcirr`, and `mfashioniq`.
+- `--task oacir`: OACIR benchmark variants, including `Fashion`, `Car`, `Product`, `Landmark`, and `Union`.
+
+The key robustness option is `--noise_ratio` / `--noise-ratio`, which simulates NTC by perturbing a given proportion of triplets. The implementation distributes the perturbation across reference-image, modification-text, and target-image mismatches.
 
 #### Training on CIRR
 
 ```bash
 python train.py \
+  --task mcir \
   --dataset cirr \
   --cirr_path /path/to/CIRR/ \
   --model_dir ./checkpoints/shapephys_cirr_noise0.2 \
@@ -238,6 +338,7 @@ python train.py \
 
 ```bash
 python train.py \
+  --task mcir \
   --dataset fashioniq \
   --fashioniq_path /path/to/FashionIQ/ \
   --model_dir ./checkpoints/shapephys_fashioniq_noise0.2 \
@@ -248,17 +349,75 @@ python train.py \
   --device cuda:0
 ```
 
+#### Training on OACIR
+
+Train on the unified OACIR training set and validate on all four OACIR domains:
+
+```bash
+python train.py \
+  --task oacir \
+  --dataset Union \
+  --data-root /path/to/OACIRR/ \
+  --save-dir ./checkpoints \
+  --noise-ratio 0.2 \
+  --batch-size 128 \
+  --num-epochs 50 \
+  --learning-rate 1e-5 \
+  --save-training \
+  --save-best
+```
+
+Train a single OACIR domain:
+
+```bash
+python train.py \
+  --task oacir \
+  --dataset Fashion \
+  --data-root /path/to/OACIRR/ \
+  --save-dir ./checkpoints \
+  --noise-ratio 0.2
+```
+
+Available OACIR `--dataset` values are `Fashion`, `Car`, `Product`, `Landmark`, and `Union`.
+
+#### Training on M-CIRR
+
+```bash
+python train.py \
+  --task mcir \
+  --dataset mcirr \
+  --mcirr_path /path/to/M-CIRR/ \
+  --model_dir ./checkpoints/shapephys_mcirr_noise0.2 \
+  --noise_ratio 0.2 \
+  --batch_size 256 \
+  --num_epochs 20 \
+  --lr 2e-5 \
+  --device cuda:0
+```
+
+#### Training on M-FashionIQ
+
+```bash
+python train.py \
+  --task mcir \
+  --dataset mfashioniq \
+  --mfashioniq_path /path/to/M-FashionIQ/ \
+  --model_dir ./checkpoints/shapephys_mfashioniq_noise0.2 \
+  --noise_ratio 0.2 \
+  --batch_size 256 \
+  --num_epochs 20 \
+  --lr 2e-5 \
+  --device cuda:0
+```
 
 ### 2. Evaluation and Submission
 
-#### CIRR validation
+Validation is integrated into the training loops:
 
-For CIRR, validation metrics are automatically computed during training via `test_BLIP2.py`, including:
-
-```text
-R@1, R@5, R@10, R@50
-Rsub@1, Rsub@2, Rsub@3
-```
+- **OACIR**: `train.py --task oacir` reports RID@1/RID@3/RID@5 and R@1/R@5/R@10/R@50 for each selected OACIR variant.
+- **M-CIRR**: `train.py --task mcir --dataset mcirr` reports R@K and Rsub@K via `test.test_mcirr_valset`.
+- **M-FashionIQ**: `train.py --task mcir --dataset mfashioniq` reports category-wise Dress/Shirt/Toptee R@10/R@50 via `test.test`.
+- **CIRR/FashionIQ**: conventional validation follows the original CIRR/FashionIQ protocols.
 
 #### CIRR test submission
 
@@ -286,16 +445,17 @@ These files can be submitted to the official CIRR evaluation server.
 ```text
 ShapePhys/
 ├── train.py                              # Training entry point
-├── datasets.py                           # FashionIQ/CIRR dataset loading and NTC simulation
-├── test_BLIP2.py                         # Validation evaluation for FashionIQ and CIRR
+├── datasets.py                           # MCIR loaders: FashionIQ/CIRR/M-FashionIQ/M-CIRR and NTC simulation
+├── test.py                               # MCIR validation utilities for FashionIQ/M-FashionIQ/M-CIRR
+├── evaluate.py                           # OACIR/FashionIQ/CIRR validation utilities
 ├── cirr_sub_BLIP2.py                     # CIRR test-set submission generation
-├── data_utils.py                         # Image preprocessing utilities
+├── data_utils.py                         # OACIRRDataset, BLIP-style CIR loaders, and preprocessing utilities
 ├── utils.py                              # Logging, metrics, and helper functions
 ├── lavis/
 │   ├── models/
 │   │   ├── __init__.py                   # Registers ShapePhys in the LAVIS model zoo
 │   │   └── blip2_models/
-│   │       └── shapephys.py              # Core ShapePhys implementation: PSA, SAFR, HMCO
+│   │       └── ShapePhys.py              # Core ShapePhys implementation: PSA, SAFR, HMCO
 │   ├── configs/
 │   │   └── models/blip2/                 # BLIP-2 model configuration files
 │   └── ...                               # Customized LAVIS framework components
@@ -311,18 +471,26 @@ ShapePhys/
 
 | Argument | Description | Default |
 | --- | --- | --- |
-| `--dataset` | Dataset name: `cirr`, `fashioniq`, or `shoes` | `cirr` |
-| `--cirr_path` | Root path of CIRR dataset | `.` |
-| `--fashioniq_path` | Root path of FashionIQ dataset | `.` |
-| `--model_dir` | Directory for checkpoints, logs, and metrics | `./test` |
-| `--noise_ratio` | Ratio of noisy triplets for NTC simulation | `0.8` |
-| `--batch_size` | Training batch size | `256` |
-| `--num_epochs` | Number of training epochs | `20` |
-| `--lr` | Base learning rate | `2e-5` |
-| `--device` | CUDA device | `cuda:0` |
-| `--lambda_phy` | Weight for physical consistency loss | `1.0` |
-| `--beta_kl` | Weight for KL regularization | `0.05` |
-| `--gamma_decay` | Decay coefficient for Harmony Score | `0.05` |
+| `--task` | Training mode: `mcir` for CIRR/FashionIQ/M-CIRR/M-FashionIQ, `oacir` for OACIR | required |
+| `--dataset` | MCIR: `cirr`, `fashioniq`, `mcirr`, `mfashioniq`; OACIR: `Fashion`, `Car`, `Product`, `Landmark`, `Union` | task-dependent |
+| `--cirr_path` | Root path of CIRR dataset in `--task mcir` | `./cirr_data/CIRR/` |
+| `--fashioniq_path` | Root path of FashionIQ dataset in `--task mcir` | `./data/CIR_data/fashion_iq_data/` |
+| `--mcirr_path` | Root path of M-CIRR dataset in `--task mcir` | `./cirr_data/CIRR/` |
+| `--mfashioniq_path` | Root path of M-FashionIQ dataset in `--task mcir` | `./data/CIR_data/fashion_iq_data/` |
+| `--data-root` | Root path of OACIR/OACIRR in `--task oacir` | `./Datasets/OACIRR` |
+| `--model_dir` | MCIR directory for checkpoints, logs, and metrics | `./test` |
+| `--save-dir` | OACIR directory for checkpoints and validation CSVs | `./checkpoints` |
+| `--noise_ratio` | MCIR noisy-triplet ratio for NTC simulation | `0.8` |
+| `--noise-ratio` | OACIR noisy-triplet ratio for NTC simulation | `0.0` |
+| `--batch_size` / `--batch-size` | Training batch size for MCIR / OACIR | `256` / `128` |
+| `--num_epochs` / `--num-epochs` | Number of training epochs for MCIR / OACIR | `20` / `50` |
+| `--lr` / `--learning-rate` | Base learning rate for MCIR / OACIR | `2e-5` / `1e-5` |
+| `--device` | CUDA device for MCIR mode | `cuda:0` |
+| `--lambda_phy` | Weight for physical consistency loss in MCIR mode | `1.0` |
+| `--beta_kl` | Weight for KL regularization in MCIR mode | `0.05` |
+| `--gamma_decay` | Decay coefficient for Harmony Score in MCIR mode | `0.05` |
+| `--highlight-training` / `--highlight-inference` | Optional OACIR region-highlight strategy | disabled |
+| `--text-entity` | Optional OACIR personalized entity prompt | disabled |
 
 
 [⬆ Back to top](#top)
@@ -331,7 +499,7 @@ ShapePhys/
 
 ## 🤝 Acknowledgement
 
-This repository is built upon the excellent [LAVIS](https://github.com/salesforce/LAVIS) framework and BLIP-2 architecture. We also thank the creators of [FashionIQ](https://github.com/XiaoxiaoGuo/fashion-iq), [CIRR](https://github.com/Cuberick-Orion/CIRR), and prior robust CIR/NCL studies for their valuable contributions to the community.
+This repository is built upon the excellent [LAVIS](https://github.com/salesforce/LAVIS) framework and BLIP-2 architecture. We also thank the creators of [FashionIQ](https://github.com/XiaoxiaoGuo/fashion-iq), [CIRR](https://github.com/Cuberick-Orion/CIRR), OACIR, M-CIRR, M-FashionIQ, and prior robust CIR/NCL studies for their valuable contributions to the community.
 
 [⬆ Back to top](#top)
 
@@ -351,7 +519,7 @@ If you find this work useful for your research, please consider citing our paper
 
 ```bibtex
 @article{shapephys2026,
-  title   = {ShapePhys: Struct-Harmonized Adaptive Physical Rectification for Robust Composed Image Retrieval},
+  title   = {ShapePhys: Structural Harmony-guided Adaptive Physical Rectification for Robust Composed Image Retrieval},
   journal = {IEEE Transactions on Pattern Analysis and Machine Intelligence},
   year    = {2026}
 }

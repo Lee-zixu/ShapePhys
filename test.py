@@ -3,14 +3,11 @@ import torch
 from tqdm import tqdm as tqdm
 import torch.nn.functional as F
 import pickle
-import random
-
 def load_obj(path):
     with open(path, 'rb') as f:
         return pickle.load(f)
 def test(params, model, testset, category, txt_processors):
     model.eval()
-
     if category == 'dress':
         (test_queries, test_targets, name) = (testset.test_queries_dress, testset.test_targets_dress, 'dress')
     elif category == 'shirt':
@@ -19,10 +16,19 @@ def test(params, model, testset, category, txt_processors):
         (test_queries, test_targets, name) = (testset.test_queries_toptee, testset.test_targets_toptee, 'toptee')
     elif category == 'shoes':
         (test_queries, test_targets, name) = (testset.test_queries, testset.test_targets, 'shoes')
+    elif category == 'lasco':
+        (test_queries, test_targets) = testset.get_val_queries()
+        name = "lasco"
+    elif category == 'birds':
+        test_queries = testset.get_test_queries()
+        test_targets = testset.get_test_targets()
+        name = 'birds'
+
     with torch.no_grad():
         all_queries = []
         all_imgs = []
         if test_queries:
+            # compute test query features
             imgs = []
             mods = []
             for t in tqdm(test_queries):
@@ -33,12 +39,15 @@ def test(params, model, testset, category, txt_processors):
                         imgs = [torch.from_numpy(d).float() for d in imgs]
                     imgs = torch.stack(imgs).float().cuda()
                     mods = [txt_processors["eval"](caption) for caption in mods]
+                    # mods = mods
                     f = model.extract_retrieval_compose(imgs, mods)
                     f = f.data.cpu().numpy()
                     all_queries += [f]
                     imgs = []
                     mods = []
             all_queries = np.concatenate(all_queries)
+
+            # compute all image features
             imgs = []
             logits = []
             for t in tqdm(test_targets):
@@ -51,10 +60,12 @@ def test(params, model, testset, category, txt_processors):
                     all_imgs += [imgs]
                     imgs = []
             all_imgs = np.concatenate(all_imgs)
-
-        sims = np.matmul(all_queries, all_imgs) #all_queries.dot(all_imgs.T)
+            
+        sims = np.matmul(all_queries, all_imgs) 
         sims = sims.squeeze()
         sims = sims.max(-1)
+        if sims.shape[0] != len(test_queries) and sims.shape[1] == len(test_queries):
+            sims = sims.T
 
         
         test_targets_id = []
@@ -66,6 +77,7 @@ def test(params, model, testset, category, txt_processors):
 
         nn_result = [np.argsort(-sims[i, :])[:50] for i in range(sims.shape[0])]
 
+        # compute recalls
         out = []
         if category=="lasco":
             nn_result = [np.argsort(-sims[i, :])[:1000] for i in range(sims.shape[0])]
@@ -89,9 +101,7 @@ def test(params, model, testset, category, txt_processors):
         return out
 
 
-
 def test_cirr_valset(params, model, testset, txt_processors):
-    model.eval()
     if isinstance(testset, torch.utils.data.Subset):
         test_queries = testset.dataset.val_queries
         test_targets = testset.dataset.val_targets
@@ -130,7 +140,7 @@ def test_cirr_valset(params, model, testset, txt_processors):
                     imgs = []
             all_imgs = np.concatenate(all_imgs)
 
-    sims = np.matmul(all_queries, all_imgs) 
+    sims = np.matmul(all_queries, all_imgs)
     sims = sims.squeeze()
     sims = sims.max(-1)
     
@@ -141,7 +151,7 @@ def test_cirr_valset(params, model, testset, txt_processors):
         sims[i, test_targets_id.index(t['source_img_id'])] = -10e10
 
 
-    nn_result = [np.argsort(-sims[i, :]) for i in range(sims.shape[0])] # (m,n)
+    nn_result = [np.argsort(-sims[i, :]) for i in range(sims.shape[0])] 
 
     cirr_out = []
     for k in [1, 5, 10, 50]:
@@ -156,6 +166,82 @@ def test_cirr_valset(params, model, testset, txt_processors):
         r = 0.0
         for i, nns in enumerate(nn_result):
 
+            subset = np.array([test_targets_id.index(idx) for idx in test_queries[i]['subset_id']]) 
+            subset_mask = (nns[..., None] == subset[None, ...]).sum(-1).astype(bool)
+            subset_label = nns[subset_mask] 
+            if test_targets_id.index(test_queries[i]['target_img_id']) in subset_label[:k]:
+                r += 1
+        r = 100 * r / len(nn_result)
+        cirr_out += [('{}_subset_r{}'.format(params.dataset, k), r)]
+
+    return cirr_out
+
+def test_mcirr_valset(params, model, testset, txt_processors):
+    test_queries, test_targets = testset.val_queries, testset.val_targets
+    with torch.no_grad():
+        all_queries = []
+        all_imgs = []
+        if test_queries:
+            imgs = []
+            mods = []
+
+            for t in tqdm(test_queries):
+                imgs += [t['source_img_data']]
+                mods += [t['mod']['str']]
+                if len(imgs) >= params.batch_size or t is test_queries[-1]:
+                    if 'torch' not in str(type(imgs[0])):
+                        imgs = [torch.from_numpy(d).float() for d in imgs]
+                    imgs = torch.stack(imgs).float().cuda()
+                    mods = mods
+                    
+                    f = model.extract_retrieval_compose(imgs, mods).data.cpu().numpy()
+                    all_queries += [f]
+                    imgs = []
+                    mods = []
+            all_queries = np.concatenate(all_queries)
+
+            imgs = []
+            for t in tqdm(test_targets):
+                imgs += [t['target_img_data']]
+                if len(imgs) >= params.batch_size or t is test_targets[-1]:
+                    if 'torch' not in str(type(imgs[0])):
+                        imgs = [torch.from_numpy(d).float() for d in imgs]
+                    imgs = torch.stack(imgs).float().cuda()
+                    imgs = model.extract_retrieval_target(imgs).data.cpu().numpy()
+                    all_imgs += [imgs]
+                    imgs = []
+            all_imgs = np.concatenate(all_imgs)
+
+
+    sims = np.matmul(all_queries, all_imgs)
+    sims = sims.squeeze()
+    sims = sims.max(-1)
+    if sims.shape[0] != len(test_queries) and sims.shape[1] == len(test_queries):
+        sims = sims.T
+    
+    test_targets_id = []
+    for i in test_targets:
+        test_targets_id.append(i['target_img_id'])
+    for i, t in enumerate(test_queries):
+        sims[i, test_targets_id.index(t['source_img_id'])] = -10e10
+
+
+    nn_result = [np.argsort(-sims[i, :]) for i in range(sims.shape[0])] 
+
+    cirr_out = []
+    for k in [1, 5, 10, 50]:
+        r = 0.0
+        for i, nns in enumerate(nn_result):
+            if test_targets_id.index(test_queries[i]['target_img_id']) in nns[:k]:
+                r += 1
+        r = 100 * r / len(nn_result)
+        cirr_out += [('{}_r{}'.format(params.dataset,k), r)]
+
+    
+    for k in [1, 2, 3]:
+        r = 0.0
+        for i, nns in enumerate(nn_result):
+
             subset = np.array([test_targets_id.index(idx) for idx in test_queries[i]['subset_id']]) # (6)
             subset_mask = (nns[..., None] == subset[None, ...]).sum(-1).astype(bool) # (n,1)==(1,6) => (n,6) => (n)
             subset_label = nns[subset_mask] # (6)
@@ -163,5 +249,6 @@ def test_cirr_valset(params, model, testset, txt_processors):
                 r += 1
         r = 100 * r / len(nn_result)
         cirr_out += [('{}_subset_r{}'.format(params.dataset, k), r)]
+    
 
     return cirr_out

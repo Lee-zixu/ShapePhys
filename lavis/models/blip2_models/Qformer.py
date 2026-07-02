@@ -81,9 +81,12 @@ class BertEmbeddings(nn.Module):
         position_ids=None,
         query_embeds=None,
         past_key_values_length=0,
+        no_img=False
     ):
         if input_ids is not None:
             seq_length = input_ids.size()[1]
+            if no_img:
+                seq_length += query_embeds.size()[1]
         else:
             seq_length = 0
 
@@ -96,10 +99,13 @@ class BertEmbeddings(nn.Module):
             embeddings = self.word_embeddings(input_ids)
             if self.position_embedding_type == "absolute":
                 position_embeddings = self.position_embeddings(position_ids)
-                embeddings = embeddings + position_embeddings
-
-            if query_embeds is not None:
-                embeddings = torch.cat((query_embeds, embeddings), dim=1)
+                if no_img and query_embeds is not None:
+                    embeddings = torch.cat((embeddings[:, 0, :].unsqueeze(1), query_embeds, embeddings[:, 1:, :]), dim=1)
+                    embeddings = embeddings + position_embeddings
+                else:
+                    embeddings = embeddings + position_embeddings
+                    if query_embeds is not None:
+                        embeddings = torch.cat((query_embeds, embeddings), dim=1)
         else:
             embeddings = query_embeds
 
@@ -175,6 +181,7 @@ class BertSelfAttention(nn.Module):
         encoder_attention_mask=None,
         past_key_value=None,
         output_attentions=False,
+        attention_bias=None,
     ):
 
         # If this is instantiated as a cross-attention module, the keys
@@ -245,6 +252,10 @@ class BertSelfAttention(nn.Module):
         if attention_mask is not None:
             # Apply the attention mask is (precomputed for all layers in BertModel forward() function)
             attention_scores = attention_scores + attention_mask
+
+        # We only apply this during cross-attention, where highlighting makes sense.
+        if is_cross_attention and attention_bias is not None:
+            attention_scores = attention_scores + attention_bias
 
         # Normalize the attention scores to probabilities.
         attention_probs = nn.Softmax(dim=-1)(attention_scores)
@@ -328,6 +339,7 @@ class BertAttention(nn.Module):
         encoder_attention_mask=None,
         past_key_value=None,
         output_attentions=False,
+        attention_bias=None,
     ):
         self_outputs = self.self(
             hidden_states,
@@ -337,6 +349,7 @@ class BertAttention(nn.Module):
             encoder_attention_mask,
             past_key_value,
             output_attentions,
+            attention_bias=attention_bias,
         )
         attention_output = self.output(self_outputs[0], hidden_states)
 
@@ -409,6 +422,7 @@ class BertLayer(nn.Module):
         past_key_value=None,
         output_attentions=False,
         query_length=0,
+        attention_bias=None,
     ):
         # decoder uni-directional self-attention cached key/values tuple is at positions 1,2
         self_attn_past_key_value = (
@@ -426,7 +440,7 @@ class BertLayer(nn.Module):
 
         present_key_value = self_attention_outputs[-1]
 
-        #if query_length > 0: #czw
+        # if query_length > 0:
         if encoder_hidden_states is not None:
             query_attention_output = attention_output[:, :query_length, :]
 
@@ -441,6 +455,7 @@ class BertLayer(nn.Module):
                     encoder_hidden_states,
                     encoder_attention_mask,
                     output_attentions=output_attentions,
+                    attention_bias=attention_bias,
                 )
                 query_attention_output = cross_attention_outputs[0]
                 outputs = (
@@ -506,6 +521,7 @@ class BertEncoder(nn.Module):
         output_hidden_states=False,
         return_dict=True,
         query_length=0,
+        attention_bias=None,
     ):
         all_hidden_states = () if output_hidden_states else None
         all_self_attentions = () if output_attentions else None
@@ -557,6 +573,7 @@ class BertEncoder(nn.Module):
                     past_key_value,
                     output_attentions,
                     query_length,
+                    attention_bias=attention_bias,
                 )
 
             hidden_states = layer_outputs[0]
@@ -817,6 +834,8 @@ class BertModel(BertPreTrainedModel):
         output_hidden_states=None,
         return_dict=None,
         is_decoder=False,
+        no_img=False,
+        attention_bias=None
     ):
         r"""
         encoder_hidden_states  (:obj:`torch.FloatTensor` of shape :obj:`(batch_size, sequence_length, hidden_size)`, `optional`):
@@ -871,6 +890,7 @@ class BertModel(BertPreTrainedModel):
             position_ids=position_ids,
             query_embeds=query_embeds,
             past_key_values_length=past_key_values_length,
+            no_img=no_img
         )
 
         input_shape = embedding_output.size()[:-1]
@@ -947,6 +967,7 @@ class BertModel(BertPreTrainedModel):
             output_hidden_states=output_hidden_states,
             return_dict=return_dict,
             query_length=query_length,
+            attention_bias=attention_bias,
         )
         sequence_output = encoder_outputs[0]
         pooled_output = (
@@ -1003,6 +1024,7 @@ class BertLMHeadModel(BertPreTrainedModel):
         return_logits=False,
         is_decoder=True,
         reduction="mean",
+        no_img=False
     ):
         r"""
         encoder_hidden_states  (:obj:`torch.FloatTensor` of shape :obj:`(batch_size, sequence_length, hidden_size)`, `optional`):
@@ -1058,6 +1080,7 @@ class BertLMHeadModel(BertPreTrainedModel):
             output_hidden_states=output_hidden_states,
             return_dict=return_dict,
             is_decoder=is_decoder,
+            no_img=no_img
         )
 
         sequence_output = outputs[0]

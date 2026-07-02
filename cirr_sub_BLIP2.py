@@ -3,7 +3,10 @@ import csv
 import json
 import utils
 import torch
-import clip
+try:
+    import clip
+except ImportError:
+    clip = None
 import numpy as np
 from torch.utils.data import dataloader
 import torchvision
@@ -14,7 +17,7 @@ from tqdm import tqdm as tqdm
 
 """get cirr testset result, save to json"""
 def test_cirr_submit_result(model, testset, save_dir, name, txt_processors, batch_size = 16):
-    model.eval()
+    
     # query feature
     test_queries = testset.test_queries
     all_queries = []
@@ -33,7 +36,7 @@ def test_cirr_submit_result(model, testset, save_dir, name, txt_processors, batc
             if 'torch' not in str(type(imgs[0])):
                 imgs = [torch.from_numpy(d).float() for d in imgs]
             imgs = torch.stack(imgs).float().cuda()
-            mods = [txt_processors["eval"](caption) for caption in mods]
+            # mods = [txt_processors["eval"](caption) for caption in mods]
             q = model.extract_retrieval_compose(imgs, mods).data.cpu().numpy()
             all_queries += [q]
             imgs = []
@@ -59,6 +62,8 @@ def test_cirr_submit_result(model, testset, save_dir, name, txt_processors, batc
     sims = np.matmul(all_queries, candidate_features) #all_queries.dot(all_imgs.T)
     sims = sims.squeeze()
     sims = sims.max(-1)
+    if sims.shape[0] != len(test_queries) and sims.shape[1] == len(test_queries):
+        sims = sims.T
 
     for i, t in enumerate(test_queries):
         sims[i, candidate_names.index(t['reference_name'])] = -10e10
@@ -91,7 +96,7 @@ def test_cirr_submit_result(model, testset, save_dir, name, txt_processors, batc
 
 if __name__ == '__main__':
     from lavis.models import load_model_and_preprocess
-    blip_model_name = "ShapePhys"
+    blip_model_name = ".."
     backbone = "pretrain"
     model, vis_processors, txt_processors = load_model_and_preprocess(name=blip_model_name, model_type=backbone, is_eval=False, device="cuda")
 
@@ -108,7 +113,8 @@ if __name__ == '__main__':
         print(f'Target pad with {target_ratio = } preprocess pipeline is used')
     else:
         raise ValueError("Preprocess transform should be in ['clip', 'squarepad', 'targetpad']")
-    testset = datasets.CIRR(path=".",transform=preprocess)
+
+    testset = datasets.CIRR(path="./cirr_data/CIRR/",transform=preprocess)
     import sys
     model_dir = sys.argv[1]
     import os
